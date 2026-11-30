@@ -427,6 +427,184 @@ class report {
                                                 ORDER BY u.lastname, u.firstname, u.id", $params));
     }
 
+    // Portal API (see classes/portal_api.php): same definitions as the report pages, across courses.
+
+    /**
+     * Sessions that have not been updated since this time and are not closed also count as finished.
+     *
+     * @return int
+     */
+    public static function finished_cutoff(): int {
+        $idle = hook_callbacks::idle_timeout();
+        return time() - ($idle > 0 ? $idle * 60 + 60 : HOURSECS);
+    }
+
+    /**
+     * Staff of a course: enrolled users who are not learners. Their viewings are never counted.
+     *
+     * @param int $courseid
+     * @return int[]
+     */
+    protected static function staff_ids(int $courseid): array {
+        global $DB;
+        $context = \context_course::instance($courseid);
+        [$asql, $aparams] = get_enrolled_sql($context, '', 0, false);
+        [$lsql, $lparams] = get_enrolled_sql($context, self::LEARNER_CAP, 0, false);
+        return array_map('intval', $DB->get_fieldset_sql("SELECT a.id
+                                                            FROM ($asql) a
+                                                       LEFT JOIN ($lsql) l ON l.id = a.id
+                                                           WHERE l.id IS NULL", array_merge($aparams, $lparams)));
+    }
+
+    /**
+     * Ids of the courses that have viewing sessions (and still exist).
+     *
+     * @return int[]
+     */
+    public static function courses_with_sessions(): array {
+        global $DB;
+        return array_map('intval', $DB->get_fieldset_sql("SELECT DISTINCT s.courseid
+                                                            FROM {local_bunnyanalytics_sess} s
+                                                            JOIN {course} c ON c.id = s.courseid
+                                                        ORDER BY s.courseid"));
+    }
+
+    /**
+     * Sessions and last viewing in a course (all time, staff left out).
+     *
+     * @param int $courseid
+     * @return array [sessions, lastviewed]
+     */
+    public static function course_activity(int $courseid): array {
+        global $DB;
+        [$joins, $where, $params] = self::session_filter($courseid, new period());
+        $row = $DB->get_record_sql("SELECT COUNT(1) AS sessions, MAX(s.timeend) AS lastviewed
+                                      FROM {local_bunnyanalytics_sess} s
+                                           $joins
+                                     WHERE $where", $params);
+        return [(int) $row->sessions, $row->lastviewed ? (int) $row->lastviewed : null];
+    }
+
+    /**
+     * Moodle user ids for a student ID (ID number, or username for users without an ID number).
+     *
+     * @param string $studentid
+     * @return int[]
+     */
+    public static function user_ids_by_student_id(string $studentid): array {
+        global $DB;
+        return array_map('intval', $DB->get_fieldset_select('user', 'id',
+            "deleted = 0 AND (idnumber = :idnumber OR (idnumber = :empty AND username = :username))",
+            ['idnumber' => $studentid, 'empty' => '', 'username' => $studentid]));
+    }
+
+    /**
+     * Finished viewing sessions for the portal API, oldest id first.
+     *
+     * With $sinceid, only sessions with a higher id are returned, and the list stops just before the oldest
+     * session that is still in progress, so a client that remembers the last id it received never misses a
+     * session that finishes later.
+     *
+     * @param int $courseid 0 for all courses
+     * @param int[]|null $userids null for all students
+     * @param string $videoguid '' for all videos
+     * @param period $period on session start
+     * @param int|null $sinceid
+     * @param int $limitfrom
+     * @param int $limitnum
+     * @return array [rows, total (null with $sinceid)]
+     */
+    public static function finished_sessions(int $courseid, ?array $userids, string $videoguid, period $period,
+            ?int $sinceid, int $limitfrom, int $limitnum): array {
+        global $DB;
+        if ($userids !== null && !$userids) {
+            return [[], $sinceid === null ? 0 : null];
+        }
+        $where = [];
+        $params = [];
+        $n = 0;
+        foreach ($courseid ? [$courseid] : self::courses_with_sessions() as $cid) {
+            $staff = self::staff_ids($cid);
+            if ($staff) {
+                $n++;
+                [$insql, $inparams] = $DB->get_in_or_equal($staff, SQL_PARAMS_NAMED, "staff{$n}_");
+                $where[] = "NOT (s.courseid = :staffcourse{$n} AND s.userid $insql)";
+                $params += $inparams + ["staffcourse{$n}" => $cid];
+            }
+        }
+        if ($courseid) {
+            $where[] = 's.courseid = :courseid';
+            $params['courseid'] = $courseid;
+        }
+        if ($userids !== null) {
+            [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
+            $where[] = "s.userid $insql";
+            $params += $inparams;
+        }
+        if ($videoguid !== '') {
+            $where[] = 's.videoguid = :videoguid';
+            $params['videoguid'] = $videoguid;
+        }
+        [$psql, $pparams] = $period->sql('s.timestart');
+        if ($psql !== '') {
+            $where[] = $psql;
+            $params += $pparams;
+        }
+        if ($sinceid !== null) {
+            $where[] = 's.id > :sinceid';
+            $params['sinceid'] = $sinceid;
+        }
+        $cutoff = self::finished_cutoff();
+        $base = $where ? implode(' AND ', $where) : '1 = 1';
+        if ($sinceid !== null) {
+            // Stop before the oldest session that is still in progress.
+            $open = $DB->get_field_sql("SELECT MIN(s.id) FROM {local_bunnyanalytics_sess} s
+                                         WHERE $base AND s.closed = 0 AND s.timeend >= :opencutoff",
+                $params + ['opencutoff' => $cutoff]);
+            if ($open) {
+                $base .= ' AND s.id < :openid';
+                $params['openid'] = (int) $open;
+            }
+        }
+        $base .= ' AND (s.closed = 1 OR s.timeend < :cutoff)';
+        $params['cutoff'] = $cutoff;
+
+        $total = $sinceid === null
+            ? $DB->count_records_sql("SELECT COUNT(1) FROM {local_bunnyanalytics_sess} s WHERE $base", $params) : null;
+        $namefields = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
+        $rows = $DB->get_records_sql("SELECT s.id, s.courseid, " . substr(self::LOG_FIELDS, strlen('s.id, ')) . ",
+                                             u.idnumber, u.username, $namefields
+                                        FROM {local_bunnyanalytics_sess} s
+                                        JOIN {user} u ON u.id = s.userid
+                                       WHERE $base
+                                    ORDER BY s.id ASC", $params, $limitfrom, $limitnum);
+        $rows = self::add_titles(array_values($rows));
+        foreach ($rows as $row) {
+            $row->percent = $row->length > 0 ? min(100, (float) $row->uniqueseconds / $row->length * 100) : null;
+            $row->watched = self::is_recorded($row) ? (float) $row->activeseconds : null;
+        }
+        return [$rows, $total];
+    }
+
+    /**
+     * Videos for the portal API: all known videos, or those with sessions in one course.
+     *
+     * @param int $courseid 0 for all
+     * @return array of stdClass with videoguid, libraryid, title, bunnytitle, length
+     */
+    public static function api_videos(int $courseid): array {
+        global $DB;
+        if ($courseid) {
+            $guids = $DB->get_fieldset_sql("SELECT DISTINCT videoguid FROM {local_bunnyanalytics_sess} WHERE courseid = ?",
+                [$courseid]);
+        } else {
+            $guids = $DB->get_fieldset_sql("SELECT videoguid FROM {local_bunnyanalytics_videos}");
+        }
+        $rows = self::add_titles(array_map(fn($g) => (object) ['videoguid' => $g], $guids));
+        usort($rows, fn($a, $b) => strcasecmp($a->title, $b->title) ?: strcmp($a->videoguid, $b->videoguid));
+        return $rows;
+    }
+
     // Video titles.
 
     /**
@@ -483,7 +661,8 @@ class report {
 
     /**
      * Adds to rows that have ->videoguid: ->title (clean display title), ->originaltitle (Bunny's title, or
-     * "Untitled video …"), ->tooltip, ->length and ->missing (no longer in Bunny).
+     * "Untitled video …"), ->bunnytitle (Bunny's title or null), ->tooltip, ->libraryid, ->length and
+     * ->missing (no longer in Bunny).
      *
      * @param array $rows
      * @return array
@@ -496,6 +675,8 @@ class report {
             $row->originaltitle = self::title_of($video, $row->videoguid);
             $row->title = $hastitle ? format::clean_title($row->originaltitle) : $row->originaltitle;
             $row->tooltip = $hastitle ? $row->originaltitle : $row->videoguid;
+            $row->bunnytitle = $hastitle ? $video->title : null;
+            $row->libraryid = $video ? (int) $video->libraryid : 0;
             $row->length = $video ? (int) $video->length : 0;
             $row->missing = $video ? (int) $video->timemissing : 0;
         }

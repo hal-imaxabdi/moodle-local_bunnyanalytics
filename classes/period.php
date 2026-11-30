@@ -64,6 +64,20 @@ class period {
     }
 
     /**
+     * A period with exact unix times (used by the portal API), both inclusive.
+     *
+     * @param int|null $timefrom
+     * @param int|null $timeto
+     * @return self
+     */
+    public static function from_times(?int $timefrom, ?int $timeto): self {
+        $period = new self();
+        $period->timefrom = $timefrom;
+        $period->timeto = $timeto;
+        return $period;
+    }
+
+    /**
      * Parses YYYY-MM-DD as midnight in the given timezone.
      *
      * @param string $date

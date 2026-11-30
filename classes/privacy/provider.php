@@ -82,6 +82,12 @@ class provider implements
             'position' => 'privacy:metadata:position',
             'timecreated' => 'privacy:metadata:timecreated',
         ], 'privacy:metadata:events');
+        // When the portal API is enabled, the university portal can read this data (api.php).
+        $collection->add_external_location_link('portal', [
+            'studentid' => 'privacy:metadata:portal:studentid',
+            'studentname' => 'privacy:metadata:portal:studentname',
+            'sessions' => 'privacy:metadata:portal:sessions',
+        ], 'privacy:metadata:portal');
         return $collection;
     }
 

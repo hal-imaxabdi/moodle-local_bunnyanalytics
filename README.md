@@ -26,6 +26,11 @@ A daily task pulls titles, views and engagement scores from the Bunny Stream API
 - Only teachers, editing teachers, managers and admins (capability `local/bunnyanalytics:viewreports`)
   can open any report. Students have no report page.
 
+## Portal API
+A read-only JSON interface for the university portal at `/local/bunnyanalytics/api.php` (off by default;
+token and optional IP allow-list in the plugin settings, section "Portal API"). Developer documentation:
+[docs/API.md](docs/API.md).
+
 ## Maintenance
 - `php local/bunnyanalytics/cli/rebuild_summaries.php` recalculates the per-student summaries from the
   sessions (e.g. after changing the completion threshold).
@@ -37,6 +42,8 @@ Every course page ends with an HTML comment `<!-- bunnyanalytics: ... -->` that 
 tracker loaded (`loaded course=.. cm=..`) or why not (`skipped ...` / `error ...`).
 
 ## Changes
+- 0.4.0: portal API (api.php): courses, videos, sessions (with safe sync via sinceid) and summary, using the
+  same numbers as the reports; token, IP allow-list and last-access times in the settings. No database changes.
 - 0.3.1: formal report layout: fewer columns on screen (full detail in downloads), clean video titles,
   "Not recorded" for time watched before 0.2.0, help icons, dates as dd/mm/yyyy hh:mm. No database changes.
 - 0.3.0: student page removed; course report split into Session log (paged, filters) and Summary,

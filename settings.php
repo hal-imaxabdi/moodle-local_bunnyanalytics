@@ -53,6 +53,35 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_configtext('local_bunnyanalytics/statsdays',
             get_string('statsdays', 'local_bunnyanalytics'),
             get_string('statsdays_desc', 'local_bunnyanalytics'), 365, PARAM_INT));
+
+        // Portal API (api.php). Off by default; the token never leaves the server except to the admin.
+        $format = get_string('strftimedatetimeformal', 'local_bunnyanalytics');
+        $last = (int) get_config('local_bunnyanalytics', 'apilastaccess');
+        $rejected = (int) get_config('local_bunnyanalytics', 'apilastrejected');
+        $never = get_string('never');
+        $status = get_string('apistatus', 'local_bunnyanalytics', (object) [
+            'last' => $last ? userdate($last, $format) : $never,
+            'rejected' => $rejected ? userdate($rejected, $format) : $never,
+        ]);
+        $settings->add(new admin_setting_heading('local_bunnyanalytics/apiheading',
+            get_string('apiheading', 'local_bunnyanalytics'),
+            get_string('apiheading_desc', 'local_bunnyanalytics', (object) [
+                'url' => (new moodle_url('/local/bunnyanalytics/api.php'))->out(false),
+                'status' => $status,
+            ])));
+
+        $settings->add(new admin_setting_configcheckbox('local_bunnyanalytics/apienabled',
+            get_string('apienabled', 'local_bunnyanalytics'),
+            get_string('apienabled_desc', 'local_bunnyanalytics'), 0));
+
+        $settings->add(new admin_setting_configpasswordunmask('local_bunnyanalytics/apitoken',
+            get_string('apitoken', 'local_bunnyanalytics'),
+            get_string('apitoken_desc', 'local_bunnyanalytics',
+                (new moodle_url('/local/bunnyanalytics/apitoken.php'))->out(false)), ''));
+
+        $settings->add(new admin_setting_configiplist('local_bunnyanalytics/apiallowedips',
+            get_string('apiallowedips', 'local_bunnyanalytics'),
+            get_string('apiallowedips_desc', 'local_bunnyanalytics'), ''));
     }
 }
 

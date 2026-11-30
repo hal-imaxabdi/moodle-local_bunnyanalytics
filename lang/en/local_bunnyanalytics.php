@@ -46,6 +46,19 @@ $string['storerawevents'] = 'Store raw events';
 $string['storerawevents_desc'] = 'Keep every play/pause/rewind event with its video position, for detailed analysis later (e.g. which parts students rewatch). The reports work without this.';
 $string['statsdays'] = 'Statistics period (days)';
 $string['statsdays_desc'] = 'How many days back to request Bunny statistics for (max 365).';
+$string['apiheading'] = 'Portal API';
+$string['apiheading_desc'] = 'A read-only JSON interface for the university portal at <code>{$a->url}</code>. It returns courses, videos, viewing sessions and summaries, never e-mail addresses or API keys. See <code>docs/API.md</code> in the plugin folder for the developer documentation.<br>{$a->status}';
+$string['apistatus'] = 'Last successful call: {$a->last}. Last rejected call: {$a->rejected}.';
+$string['apienabled'] = 'Enable portal API';
+$string['apienabled_desc'] = 'Allow the university portal to read video analytics through api.php. When this is off, every request is refused.';
+$string['apitoken'] = 'Portal API token';
+$string['apitoken_desc'] = 'The secret the portal sends with every request (preferably in the header <code>Authorization: Bearer &lt;token&gt;</code>). Without a token, every request is refused. <a href="{$a}">Generate new token</a>';
+$string['apiallowedips'] = 'Allowed IP addresses';
+$string['apiallowedips_desc'] = 'Optional. One IP address or range per line (e.g. <code>192.0.2.10</code> or <code>192.0.2.0/24</code>). When filled in, requests from any other address are refused. Leave empty to allow any address that has the token.';
+$string['apitoken_generate'] = 'Generate new portal API token';
+$string['apitoken_confirm'] = 'Generate a new portal API token? The current token stops working immediately, and the portal must be updated with the new one.';
+$string['apitoken_done'] = 'A new portal API token has been generated and saved.';
+$string['apitoken_copy'] = 'Copy this token into the portal configuration. It is also shown in the "Portal API token" setting.';
 
 // Report: pages and headings.
 $string['intro_site'] = 'Video viewing in every course with tracked Bunny Stream videos. Select a course to view its session log and summary.';
@@ -201,3 +214,7 @@ $string['privacy:metadata:timelast'] = 'When the user last watched the video.';
 $string['privacy:metadata:eventtype'] = 'The type of player event.';
 $string['privacy:metadata:position'] = 'The position in the video when the event happened.';
 $string['privacy:metadata:timecreated'] = 'When the event was recorded.';
+$string['privacy:metadata:portal'] = 'When the portal API is enabled, the university portal can read viewing data through a token-protected interface.';
+$string['privacy:metadata:portal:studentid'] = 'The student\'s ID number, or username if there is no ID number.';
+$string['privacy:metadata:portal:studentname'] = 'The student\'s full name.';
+$string['privacy:metadata:portal:sessions'] = 'The student\'s viewing sessions and totals: videos, times, time watched, coverage, pauses, rewinds, replays and how each session ended.';
