@@ -69,14 +69,39 @@ class hook_callbacks {
         if ($playerjsurl === '') {
             $playerjsurl = 'https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js';
         }
-        $flush = (int) get_config('local_bunnyanalytics', 'flushinterval');
-
         $page->requires->js_call_amd('local_bunnyanalytics/tracker', 'init', [[
             'courseid' => $courseid,
             'cmid' => $cmid,
             'playerjsurl' => $playerjsurl,
-            'flushinterval' => $flush > 0 ? max(5, $flush) : 15,
+            'flushinterval' => self::flush_interval(),
+            'idletimeout' => self::idle_timeout(),
+            'strings' => [
+                'idle' => get_string('idlemessage', 'local_bunnyanalytics'),
+            ],
         ]]);
         return "loaded course={$courseid} cm={$cmid}";
+    }
+
+    /**
+     * How often (seconds) the browser sends progress while playing.
+     *
+     * @return int
+     */
+    public static function flush_interval(): int {
+        $flush = (int) get_config('local_bunnyanalytics', 'flushinterval');
+        return $flush > 0 ? max(5, $flush) : 15;
+    }
+
+    /**
+     * Minutes without any activity before playback is paused; 0 means never.
+     *
+     * @return int
+     */
+    public static function idle_timeout(): int {
+        $idle = get_config('local_bunnyanalytics', 'idletimeout');
+        if ($idle === false || $idle === '') {
+            return 10;
+        }
+        return max(0, (int) $idle);
     }
 }

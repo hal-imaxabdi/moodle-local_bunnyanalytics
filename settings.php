@@ -24,13 +24,10 @@ if ($hassiteconfig) {
             get_string('enabled', 'local_bunnyanalytics'),
             get_string('enabled_desc', 'local_bunnyanalytics'), 1));
 
-        $settings->add(new admin_setting_configtext('local_bunnyanalytics/libraryid',
-            get_string('libraryid', 'local_bunnyanalytics'),
-            get_string('libraryid_desc', 'local_bunnyanalytics'), '', PARAM_INT));
-
-        $settings->add(new admin_setting_configpasswordunmask('local_bunnyanalytics/apikey',
-            get_string('apikey', 'local_bunnyanalytics'),
-            get_string('apikey_desc', 'local_bunnyanalytics'), ''));
+        // API keys are masked on the page and in the config log; they never reach the browser.
+        $settings->add(new \local_bunnyanalytics\admin\setting_libraries('local_bunnyanalytics/libraries',
+            get_string('libraries', 'local_bunnyanalytics'),
+            get_string('libraries_desc', 'local_bunnyanalytics')));
 
         $settings->add(new admin_setting_configtext('local_bunnyanalytics/playerjsurl',
             get_string('playerjsurl', 'local_bunnyanalytics'),
@@ -44,6 +41,10 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_configtext('local_bunnyanalytics/flushinterval',
             get_string('flushinterval', 'local_bunnyanalytics'),
             get_string('flushinterval_desc', 'local_bunnyanalytics'), 15, PARAM_INT));
+
+        $settings->add(new admin_setting_configtext('local_bunnyanalytics/idletimeout',
+            get_string('idletimeout', 'local_bunnyanalytics'),
+            get_string('idletimeout_desc', 'local_bunnyanalytics'), 10, PARAM_INT));
 
         $settings->add(new admin_setting_configcheckbox('local_bunnyanalytics/storerawevents',
             get_string('storerawevents', 'local_bunnyanalytics'),

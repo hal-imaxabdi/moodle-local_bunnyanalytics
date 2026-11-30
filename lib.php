@@ -14,7 +14,7 @@
  */
 
 /**
- * Adds a "Video analytics" link to the course navigation (the course "More" menu).
+ * Adds a "Video analytics" link to the course navigation (the course "More" menu) for lecturers.
  *
  * @param navigation_node $navigation
  * @param stdClass $course

@@ -9,6 +9,8 @@
 /**
  * Capabilities for local_bunnyanalytics.
  *
+ * Only lecturers and managers (and site admins) can see reports. There is no student-facing page.
+ *
  * @package    local_bunnyanalytics
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -16,7 +16,8 @@ require_once($CFG->libdir . '/filelib.php');
 /**
  * Minimal client for the Bunny Stream API (https://video.bunnycdn.com).
  *
- * The API key is a Stream *library* key (Stream > your library > API), and never leaves the server.
+ * One instance per library. The API key is a Stream *library* key (Stream > your library > API),
+ * and never leaves the server.
  *
  * @package    local_bunnyanalytics
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -33,11 +34,14 @@ class api {
     protected $apikey;
 
     /**
-     * Constructor, reads plugin settings.
+     * Constructor.
+     *
+     * @param int $libraryid Stream library id
+     * @param string $apikey that library's API key
      */
-    public function __construct() {
-        $this->libraryid = (int) get_config('local_bunnyanalytics', 'libraryid');
-        $this->apikey = trim((string) get_config('local_bunnyanalytics', 'apikey'));
+    public function __construct(int $libraryid, string $apikey) {
+        $this->libraryid = $libraryid;
+        $this->apikey = trim($apikey);
     }
 
     /**

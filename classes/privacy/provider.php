@@ -12,11 +12,15 @@ use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
 use core_privacy\local\request\contextlist;
+use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 
 /**
  * Privacy provider: lets admins export and delete a student's video viewing data.
+ *
+ * This is the only way the plugin ever deletes viewing data. The videos and daily tables
+ * hold no personal data (Bunny's totals over all viewers).
  *
  * @package    local_bunnyanalytics
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -27,7 +31,7 @@ class provider implements
         \core_privacy\local\request\core_userlist_provider {
 
     /** @var string[] Tables holding user data. */
-    const TABLES = ['local_bunnyanalytics_prog', 'local_bunnyanalytics_events'];
+    const TABLES = ['local_bunnyanalytics_sess', 'local_bunnyanalytics_prog', 'local_bunnyanalytics_events'];
 
     /**
      * Describes stored data.
@@ -36,15 +40,38 @@ class provider implements
      * @return collection
      */
     public static function get_metadata(collection $collection): collection {
+        $collection->add_database_table('local_bunnyanalytics_sess', [
+            'userid' => 'privacy:metadata:userid',
+            'courseid' => 'privacy:metadata:courseid',
+            'cmid' => 'privacy:metadata:cmid',
+            'videoguid' => 'privacy:metadata:videoguid',
+            'timestart' => 'privacy:metadata:timestart',
+            'timeend' => 'privacy:metadata:timeend',
+            'activeseconds' => 'privacy:metadata:activeseconds',
+            'uniqueseconds' => 'privacy:metadata:uniqueseconds',
+            'segments' => 'privacy:metadata:segments',
+            'startposition' => 'privacy:metadata:startposition',
+            'maxposition' => 'privacy:metadata:maxposition',
+            'pauses' => 'privacy:metadata:counts',
+            'rewinds' => 'privacy:metadata:counts',
+            'seeks' => 'privacy:metadata:counts',
+            'replays' => 'privacy:metadata:counts',
+            'reachedend' => 'privacy:metadata:reachedend',
+            'endreason' => 'privacy:metadata:endreason',
+            'closed' => 'privacy:metadata:closed',
+        ], 'privacy:metadata:sess');
         $collection->add_database_table('local_bunnyanalytics_prog', [
             'userid' => 'privacy:metadata:userid',
             'courseid' => 'privacy:metadata:courseid',
             'videoguid' => 'privacy:metadata:videoguid',
+            'sessions' => 'privacy:metadata:counts',
+            'watchtime' => 'privacy:metadata:activeseconds',
             'percentwatched' => 'privacy:metadata:percentwatched',
-            'views' => 'privacy:metadata:counts',
             'pauses' => 'privacy:metadata:counts',
             'replays' => 'privacy:metadata:counts',
             'rewinds' => 'privacy:metadata:counts',
+            'completed' => 'privacy:metadata:completed',
+            'timefirst' => 'privacy:metadata:timestart',
             'timelast' => 'privacy:metadata:timelast',
         ], 'privacy:metadata:prog');
         $collection->add_database_table('local_bunnyanalytics_events', [
@@ -105,13 +132,56 @@ class provider implements
                 continue;
             }
             $params = ['userid' => $userid, 'courseid' => $context->instanceid];
-            $progress = $DB->get_records('local_bunnyanalytics_prog', $params, 'id',
-                'videoguid, percentwatched, secondswatched, views, plays, pauses, replays, rewinds, completed, timefirst, timelast');
-            $events = $DB->get_records('local_bunnyanalytics_events', $params, 'id',
-                'id, videoguid, eventtype, position, timecreated');
+
+            $progress = [];
+            foreach ($DB->get_records('local_bunnyanalytics_prog', $params, 'id') as $p) {
+                $progress[] = (object) [
+                    'videoguid' => $p->videoguid,
+                    'sessions' => $p->sessions,
+                    'watchtime' => $p->watchtime,
+                    'percentwatched' => $p->percentwatched,
+                    'pauses' => $p->pauses,
+                    'rewinds' => $p->rewinds,
+                    'replays' => $p->replays,
+                    'completed' => transform::yesno($p->completed),
+                    'timefirst' => transform::datetime($p->timefirst),
+                    'timelast' => transform::datetime($p->timelast),
+                ];
+            }
+            $sessions = [];
+            foreach ($DB->get_records('local_bunnyanalytics_sess', $params, 'timestart, id') as $s) {
+                $sessions[] = (object) [
+                    'videoguid' => $s->videoguid,
+                    'cmid' => $s->cmid,
+                    'timestart' => transform::datetime($s->timestart),
+                    'timeend' => transform::datetime($s->timeend),
+                    'activeseconds' => $s->activeseconds,
+                    'uniqueseconds' => $s->uniqueseconds,
+                    'segments' => json_decode((string) $s->segments, true) ?: [],
+                    'startposition' => $s->startposition,
+                    'maxposition' => $s->maxposition,
+                    'pauses' => $s->pauses,
+                    'rewinds' => $s->rewinds,
+                    'seeks' => $s->seeks,
+                    'replays' => $s->replays,
+                    'reachedend' => transform::yesno($s->reachedend),
+                    'endreason' => $s->endreason,
+                    'closed' => transform::yesno($s->closed),
+                ];
+            }
+            $events = [];
+            foreach ($DB->get_records('local_bunnyanalytics_events', $params, 'id',
+                    'id, videoguid, eventtype, position, timecreated') as $e) {
+                $events[] = (object) [
+                    'videoguid' => $e->videoguid,
+                    'eventtype' => $e->eventtype,
+                    'position' => $e->position,
+                    'timecreated' => transform::datetime($e->timecreated),
+                ];
+            }
             writer::with_context($context)->export_data(
                 [get_string('pluginname', 'local_bunnyanalytics')],
-                (object) ['progress' => array_values($progress), 'events' => array_values($events)]
+                (object) ['progress' => $progress, 'sessions' => $sessions, 'events' => $events]
             );
         }
     }
