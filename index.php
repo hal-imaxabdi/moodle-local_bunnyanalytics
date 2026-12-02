@@ -271,6 +271,12 @@ if (!$courseid && $videoguid !== '') {
     }
     $sections['library'] = $section;
     $intro = get_string('intro_site', $component);
+    // Whether the tracker is saving viewings at all (sessions rebuilt from 0.1.x data are not counted).
+    [$lastrecorded, $recent] = report::tracking_status();
+    $above = $OUTPUT->notification($lastrecorded
+        ? get_string('trackingstatus', $component, (object) ['last' => format::datetime($lastrecorded), 'recent' => $recent])
+        : get_string('trackingstatus_none', $component),
+        $lastrecorded ? \core\output\notification::NOTIFY_INFO : \core\output\notification::NOTIFY_WARNING);
     $footnotes = [get_string('footnote_site', $component)];
 
 } else if ($userid) {

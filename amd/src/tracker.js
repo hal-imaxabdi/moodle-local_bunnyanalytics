@@ -60,6 +60,22 @@ const loadPlayerJs = () => {
 };
 
 /**
+ * Reports a batch Moodle did not save in the browser console, so a tracking problem can be diagnosed
+ * (Moodle answers HTTP 200 with {error: true, exception: {...}} when a web service call fails).
+ *
+ * @param {Response} response
+ * @returns {Promise}
+ */
+const checkReply = (response) => response.json().then((result) => {
+    const reply = Array.isArray(result) ? result[0] : result;
+    if (reply && reply.error) {
+        const reason = (reply.exception && (reply.exception.message || reply.exception.errorcode)) || reply.error;
+        window.console.warn('local_bunnyanalytics: viewing progress was not saved: ' + reason);
+    }
+    return reply;
+});
+
+/**
  * Sends a batch to the Moodle web service. keepalive lets it finish even if the page is closing.
  *
  * @param {Object} args
@@ -75,7 +91,9 @@ const send = (args) => {
             keepalive: true,
             credentials: 'same-origin',
             headers: {'Content-Type': 'application/json'},
-        }).catch(() => null);
+        }).then(checkReply).catch((e) => {
+            window.console.warn('local_bunnyanalytics: viewing progress could not be sent: ' + e);
+        });
     } catch (e) {
         // Tracking must never break the page.
     }

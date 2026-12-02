@@ -84,7 +84,7 @@ class summary {
         }
         $record->watchtime = (int) round($active);
         $record->percentwatched = $length > 0 ? round(min(100, segments::total($merged) / $length * 100), 2) : 0;
-        $record->completed = $record->percentwatched >= self::completion_threshold() ? 1 : 0;
+        $record->completed = report::is_completed((float) $record->percentwatched) ? 1 : 0;
         if ($existing && !$fresh) {
             $record->percentwatched = max((float) $record->percentwatched, (float) $existing->percentwatched);
             $record->completed = max((int) $record->completed, (int) $existing->completed);

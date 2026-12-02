@@ -1,0 +1,129 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+}}
+{{!
+    @template local_bunnyanalytics/my_progress
+
+    A student's own progress on the videos of a course ("My video progress"): a summary card, then one card per
+    activity in course order. Styles: styles.css, under .local-bunnyanalytics-my.
+
+    Context variables required for this template:
+    * hasvideos - Whether the course has videos
+    * percent, percenttext - Percentage of videos completed, for the ring
+    * ringlength, ringoffset - Ring arc (stroke-dasharray / stroke-dashoffset)
+    * completedvalue - "4 of 8"
+    * timewatched - "38 min"
+    * lastwatched - "Today, 11:48" or "-"
+    * groups - One per activity: id, name, meta, count, countlabel, showsegments, segments, expanded, videos
+    * groups.videos - number, title, url, completed, inprogress, notstarted, percent, statustext, current
+
+    Example context (json):
+    {
+        "hasvideos": true,
+        "percent": 50,
+        "percenttext": "50%",
+        "ringlength": 175.93,
+        "ringoffset": 87.97,
+        "completedvalue": "1 of 2",
+        "timewatched": "38 min",
+        "lastwatched": "Today, 11:48",
+        "groups": [
+            {"id": "local-bunnyanalytics-mygroup-0", "name": "Lesson 1: Introduction", "meta": "Lesson · 2 videos",
+             "count": "1/2", "countlabel": "1 of 2 videos completed", "showsegments": true, "expanded": true,
+             "segments": [{"class": "lba-seg-done text-success"}, {"class": "lba-seg-partial text-primary"}],
+             "videos": [
+                {"number": 1, "title": "Session 01 V00 Complete", "url": "#", "completed": true, "inprogress": false,
+                 "notstarted": false, "percent": 96, "statustext": "Completed", "current": false},
+                {"number": 2, "title": "Session 01 V01 What Makes a Problem Discrete", "url": "#", "completed": false,
+                 "inprogress": true, "notstarted": false, "percent": 42, "statustext": "In progress, 42% watched",
+                 "current": true}
+            ]}
+        ]
+    }
+}}
+<div class="local-bunnyanalytics-my">
+    {{^hasvideos}}
+        <div class="alert alert-info">{{#str}}mynovideos, local_bunnyanalytics{{/str}}</div>
+    {{/hasvideos}}
+
+    {{#hasvideos}}
+        <div class="card lba-card">
+            <div class="card-body lba-summary">
+                <div class="lba-ring" role="img" aria-label="{{#str}}mystat_completed, local_bunnyanalytics{{/str}}: {{percenttext}}">
+                    <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false">
+                        <circle class="text-secondary lba-ring-track" cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="6"></circle>
+                        <circle class="text-success" cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="6"
+                                stroke-linecap="round" stroke-dasharray="{{ringlength}}" stroke-dashoffset="{{ringoffset}}"
+                                transform="rotate(-90 32 32)"></circle>
+                    </svg>
+                    <span class="lba-ring-text font-weight-bold fw-bold" aria-hidden="true">{{percenttext}}</span>
+                </div>
+                <dl class="lba-stats mb-0">
+                    <div class="lba-stat">
+                        <dt class="small text-muted font-weight-normal fw-normal">{{#str}}mystat_completed, local_bunnyanalytics{{/str}}</dt>
+                        <dd class="h5 mb-0">{{completedvalue}}</dd>
+                    </div>
+                    <div class="lba-stat">
+                        <dt class="small text-muted font-weight-normal fw-normal">{{#str}}mystat_time, local_bunnyanalytics{{/str}}</dt>
+                        <dd class="h5 mb-0">{{timewatched}}</dd>
+                    </div>
+                    <div class="lba-stat">
+                        <dt class="small text-muted font-weight-normal fw-normal">{{#str}}mystat_last, local_bunnyanalytics{{/str}}</dt>
+                        <dd class="h5 mb-0">{{lastwatched}}</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        {{#groups}}
+            <div class="card lba-card">
+                <button type="button" class="lba-toggle icons-collapse-expand{{^expanded}} collapsed{{/expanded}}"
+                        data-toggle="collapse" data-bs-toggle="collapse" data-target="#{{id}}" data-bs-target="#{{id}}"
+                        aria-expanded="{{#expanded}}true{{/expanded}}{{^expanded}}false{{/expanded}}" aria-controls="{{id}}">
+                    <span class="expanded-icon lba-chevron">{{#pix}}t/expanded, core{{/pix}}</span>
+                    <span class="collapsed-icon lba-chevron">{{#pix}}t/collapsed, core{{/pix}}</span>
+                    <span class="lba-name">
+                        <span class="d-block font-weight-bold fw-bold">{{name}}</span>
+                        <span class="d-block small text-muted">{{meta}}</span>
+                    </span>
+                    <span class="lba-progress">
+                        {{#showsegments}}
+                            <span class="lba-segments" aria-hidden="true">
+                                {{#segments}}<span class="lba-seg {{class}}"></span>{{/segments}}
+                            </span>
+                        {{/showsegments}}
+                        <span class="small text-muted text-nowrap" title="{{countlabel}}">{{count}}<span class="sr-only visually-hidden"> {{countlabel}}</span></span>
+                    </span>
+                </button>
+                <ol class="lba-rows collapse{{#expanded}} show{{/expanded}}" id="{{id}}">
+                    {{#videos}}
+                        <li class="lba-row{{#current}} lba-current{{/current}}">
+                            <span class="lba-num small text-muted" aria-hidden="true">{{number}}</span>
+                            <a href="{{url}}" class="lba-title{{#notstarted}} text-muted{{/notstarted}}{{#current}} text-primary font-weight-bold fw-bold{{/current}}">{{title}}</a>
+                            <span class="lba-status small" title="{{statustext}}">
+                                {{#completed}}
+                                    <span class="text-success">{{#pix}}i/checked, core{{/pix}}{{#str}}mystatus_completed, local_bunnyanalytics{{/str}}</span>
+                                {{/completed}}
+                                {{#inprogress}}
+                                    <span class="progress lba-mini" aria-hidden="true">
+                                        <span class="progress-bar bg-primary" style="width: {{percent}}%"></span>
+                                    </span>
+                                    <span class="text-primary" aria-hidden="true">{{percent}}%</span>
+                                    <span class="sr-only visually-hidden">{{statustext}}</span>
+                                {{/inprogress}}
+                                {{#notstarted}}
+                                    <span class="text-muted">{{#str}}mystatus_notstarted, local_bunnyanalytics{{/str}}</span>
+                                {{/notstarted}}
+                            </span>
+                        </li>
+                    {{/videos}}
+                </ol>
+            </div>
+        {{/groups}}
+    {{/hasvideos}}
+</div>

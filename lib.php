@@ -14,7 +14,8 @@
  */
 
 /**
- * Adds a "Video analytics" link to the course navigation (the course "More" menu) for lecturers.
+ * Adds course navigation links (the course "More" menu): "Video analytics" for staff,
+ * "My video progress" for students.
  *
  * @param navigation_node $navigation
  * @param stdClass $course
@@ -25,5 +26,10 @@ function local_bunnyanalytics_extend_navigation_course(navigation_node $navigati
         $url = new moodle_url('/local/bunnyanalytics/index.php', ['courseid' => $course->id]);
         $navigation->add(get_string('reporttitle', 'local_bunnyanalytics'), $url,
             navigation_node::TYPE_SETTING, null, 'local_bunnyanalytics', new pix_icon('i/report', ''));
+    }
+    if (has_capability('local/bunnyanalytics:viewown', $context)) {
+        $url = new moodle_url('/local/bunnyanalytics/my.php', ['courseid' => $course->id]);
+        $navigation->add(get_string('myprogress', 'local_bunnyanalytics'), $url,
+            navigation_node::TYPE_SETTING, null, 'local_bunnyanalytics_my', new pix_icon('i/completion-auto-y', ''));
     }
 }

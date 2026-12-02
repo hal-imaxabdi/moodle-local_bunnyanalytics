@@ -24,7 +24,10 @@ A daily task pulls titles, views and engagement scores from the Bunny Stream API
   filtered by student, video and date period. Tab "Summary": totals per video and per student, calculated
   from the sessions in the period. Click a video or a student for details; the period is kept.
 - Only teachers, editing teachers, managers and admins (capability `local/bunnyanalytics:viewreports`)
-  can open any report. Students have no report page.
+  can open the staff reports. Their own viewings are stored but never shown or counted.
+- Students: course → More → My video progress (capability `local/bunnyanalytics:viewown`): their own
+  progress only: a summary card (progress ring, videos completed, time watched, last watched) and one card
+  per activity in course order, with the video they are partway through highlighted.
 
 ## Portal API
 A read-only JSON interface for the university portal at `/local/bunnyanalytics/api.php` (off by default;
@@ -42,6 +45,17 @@ Every course page ends with an HTML comment `<!-- bunnyanalytics: ... -->` that 
 tracker loaded (`loaded course=.. cm=..`) or why not (`skipped ...` / `error ...`).
 
 ## Changes
+- 0.5.2: "My video progress" redesigned: summary card with a progress ring and three stats, one card per
+  activity with a per-video segmented bar, numbered rows, the in-progress video highlighted; only the
+  activity being worked on starts open. New styles.css (scoped to the page). No database changes.
+- 0.5.1: compact "My video progress": one summary line, videos grouped by activity (collapsible, completed
+  groups start collapsed), one row per video. Video detection also reads Lesson answers, follows the Lesson
+  page order, links to the exact Lesson page or Book chapter, includes activities shown with restrictions and
+  subsections, and lists videos students watched in an activity even when the embed can't be read from its
+  content. No database changes.
+- 0.5.0: "My video progress" page for students; staff and site admins are no longer shown or counted in
+  the reports; one shared completion rule; tracking status on the site report; the tracker reports
+  rejected saves in the browser console. No database changes.
 - 0.4.0: portal API (api.php): courses, videos, sessions (with safe sync via sinceid) and summary, using the
   same numbers as the reports; token, IP allow-list and last-access times in the settings. No database changes.
 - 0.3.1: formal report layout: fewer columns on screen (full detail in downloads), clean video titles,

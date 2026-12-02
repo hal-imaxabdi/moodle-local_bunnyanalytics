@@ -17,6 +17,8 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['pluginname'] = 'Bunny Stream video analytics';
 $string['reporttitle'] = 'Video analytics';
+$string['bunnyanalytics:viewown'] = 'View own video progress';
+$string['myprogress'] = 'My video progress';
 $string['bunnyanalytics:viewreports'] = 'View Bunny video analytics reports';
 $string['taskfetchstats'] = 'Fetch video statistics from Bunny Stream';
 $string['apierror'] = 'Bunny Stream API error: {$a}';
@@ -98,7 +100,7 @@ $string['summary_help'] = 'The summary is calculated from the viewing sessions t
 * Video coverage combines all sessions of a student on a video, counting each part of the video once. A video counts as completed when its coverage reaches the completion threshold set by the administrator.
 * Averages are calculated over the students who started the video. Sessions recorded before version 0.2.0 have no time watched and are not included in time averages.
 * "Enrolled" is the number of students currently enrolled in the course.
-* Viewings by teachers and other staff are not counted.';
+* Only students enrolled in the course are counted. Viewings by teachers, managers and site administrators are stored but not shown or counted.';
 
 // Report: filters and periods.
 $string['filter_student'] = 'Student';
@@ -148,6 +150,33 @@ $string['reason_ended'] = 'Video ended';
 $string['reason_imported'] = 'Recorded before version 0.2.0';
 $string['reason_inprogress'] = 'In progress';
 $string['reason_none'] = 'Unknown';
+
+// Student page: My video progress.
+$string['mycompleted'] = '{$a->completed} of {$a->total} videos completed';
+$string['mycompletedvalue'] = '{$a->completed} of {$a->total}';
+$string['mycoverage'] = '{$a}% watched';
+$string['mygroupcount'] = '{$a->completed}/{$a->total}';
+$string['mygroupmeta'] = '{$a->type} · {$a->videos}';
+$string['mynone'] = '-';
+$string['mynovideos'] = 'There are no videos in this course yet.';
+$string['myothervideos'] = 'Other videos';
+$string['mypercent'] = '{$a}%';
+$string['mystat_completed'] = 'Videos completed';
+$string['mystat_last'] = 'Last watched';
+$string['mystat_time'] = 'Time watched';
+$string['mystatus_completed'] = 'Completed';
+$string['mystatus_inprogress'] = 'In progress';
+$string['mystatus_notstarted'] = 'Not started';
+$string['mytime_hmin'] = '{$a->h} h {$a->m} min';
+$string['mytime_min'] = '{$a} min';
+$string['mytoday'] = 'Today, {$a}';
+$string['myvideocount'] = '{$a} videos';
+$string['myvideocount_one'] = '1 video';
+$string['myyesterday'] = 'Yesterday, {$a}';
+
+// Tracking status (site report).
+$string['trackingstatus'] = 'Tracking status: the latest viewing session was recorded on {$a->last}; {$a->recent} sessions were recorded in the last 7 days.';
+$string['trackingstatus_none'] = 'Tracking status: no viewing session has been recorded since version 0.2.0. If students have watched videos since then, the tracker is not saving data. Open a course page with a video and check the comment "bunnyanalytics" at the end of the page source, and the browser console, for the reason.';
 
 // Report: column headings.
 $string['col_studentid'] = 'Student ID';

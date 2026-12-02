@@ -1,0 +1,185 @@
+/* "My video progress" (my.php). Everything is scoped to .local-bunnyanalytics-my; colours come from the theme
+   through Bootstrap's text-* classes and currentColor. */
+
+.local-bunnyanalytics-my .lba-card {
+    margin-bottom: .75rem;
+    border-radius: .5rem;
+    box-shadow: none;
+    overflow: hidden;
+}
+
+/* Summary card: ring on the left, three stats on the right (under the ring on narrow screens). */
+.local-bunnyanalytics-my .lba-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    padding: 1rem;
+}
+
+.local-bunnyanalytics-my .lba-ring {
+    position: relative;
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
+}
+
+.local-bunnyanalytics-my .lba-ring-track {
+    stroke-opacity: .2;
+}
+
+.local-bunnyanalytics-my .lba-ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .875rem;
+}
+
+.local-bunnyanalytics-my .lba-stats {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 1 auto;
+    gap: .75rem 2rem;
+}
+
+.local-bunnyanalytics-my .lba-stat dd {
+    margin: .125rem 0 0;
+}
+
+@media (max-width: 575.98px) {
+    .local-bunnyanalytics-my .lba-stats {
+        flex-basis: 100%;
+    }
+}
+
+/* Activity header: a plain button, focus ring for the keyboard only. */
+.local-bunnyanalytics-my .lba-toggle {
+    width: 100%;
+    gap: .75rem;
+    padding: 1rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.local-bunnyanalytics-my .lba-toggle:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.local-bunnyanalytics-my .lba-toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.local-bunnyanalytics-my .lba-chevron {
+    flex: 0 0 auto;
+}
+
+.local-bunnyanalytics-my .lba-chevron .icon {
+    margin: 0;
+}
+
+.local-bunnyanalytics-my .lba-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-bunnyanalytics-my .lba-progress {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: .75rem;
+}
+
+/* One segment per video: green completed, light blue in progress, light grey not started. */
+.local-bunnyanalytics-my .lba-segments {
+    display: flex;
+    gap: 3px;
+    width: 120px;
+}
+
+.local-bunnyanalytics-my .lba-seg {
+    flex: 1 1 0;
+    height: 6px;
+    border-radius: 3px;
+    background-color: currentColor;
+}
+
+.local-bunnyanalytics-my .lba-seg-partial {
+    opacity: .45;
+}
+
+.local-bunnyanalytics-my .lba-seg-none {
+    opacity: .25;
+}
+
+@media (max-width: 575.98px) {
+    .local-bunnyanalytics-my .lba-segments {
+        width: 64px;
+    }
+}
+
+/* Video rows. */
+.local-bunnyanalytics-my .lba-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.local-bunnyanalytics-my .lba-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .625rem 1rem;
+    border-top: 1px solid var(--bs-border-color, rgba(0, 0, 0, .125));
+}
+
+/* The video the student is partway through: a light tint of the theme's primary colour. */
+.local-bunnyanalytics-my .lba-current::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: currentColor;
+    opacity: .07;
+    pointer-events: none;
+}
+
+.local-bunnyanalytics-my .lba-current {
+    color: var(--bs-primary, var(--primary));
+}
+
+.local-bunnyanalytics-my .lba-num {
+    flex: 0 0 1.5rem;
+    text-align: end;
+}
+
+.local-bunnyanalytics-my .lba-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.local-bunnyanalytics-my .lba-status {
+    display: flex;
+    flex: 0 0 7.5rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .375rem;
+    white-space: nowrap;
+}
+
+.local-bunnyanalytics-my .lba-status .icon {
+    margin-right: .25rem;
+}
+
+.local-bunnyanalytics-my .lba-mini {
+    width: 56px;
+    height: 4px;
+}

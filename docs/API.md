@@ -63,8 +63,8 @@ While Moodle is in maintenance mode or being upgraded, Moodle itself answers wit
 Common rules:
 
 - Student ID (`studentid`) is the Moodle user's **ID number**, or the **username** if the ID number is empty.
-- Only students are counted. Viewings by teachers and other staff of a course are left out.
-  Former students who have viewing history are included.
+- Only students enrolled in the course are counted. Viewings by teachers, managers and site
+  administrators are stored in Moodle but never returned or counted.
 - `null` means "not available": e.g. `timewatched` is `null` for sessions recorded before plugin
   version 0.2.0, when time watched was not yet measured.
 - Nothing else is returned: no e-mail addresses, no Bunny API keys, no other user fields.

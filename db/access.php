@@ -9,7 +9,9 @@
 /**
  * Capabilities for local_bunnyanalytics.
  *
- * Only lecturers and managers (and site admins) can see reports. There is no student-facing page.
+ * - viewreports: the staff "Video analytics" pages (teachers, editing teachers, managers, site admins).
+ *   Anyone with it is treated as staff and never counted as a student.
+ * - viewown: the student's own "My video progress" page. It only ever shows the user's own data.
  *
  * @package    local_bunnyanalytics
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -26,6 +28,13 @@ $capabilities = [
             'teacher' => CAP_ALLOW,
             'editingteacher' => CAP_ALLOW,
             'manager' => CAP_ALLOW,
+        ],
+    ],
+    'local/bunnyanalytics:viewown' => [
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'student' => CAP_ALLOW,
         ],
     ],
 ];

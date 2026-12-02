@@ -24,6 +24,13 @@ class report {
     /** @var string Capability that marks a user as a learner. */
     const LEARNER_CAP = 'moodle/course:isincompletionreports';
 
+    /** @var string Capability that marks a user as staff (teachers, managers): never counted as a student. */
+    const STAFF_CAP = 'local/bunnyanalytics:viewreports';
+
+    /** @var string Session fields used to add up totals. */
+    const TOTALS_FIELDS = 's.id, s.userid, s.videoguid, s.timestart, s.timeend, s.activeseconds, s.uniqueseconds,
+                           s.segments, s.pauses, s.rewinds, s.replays, s.endreason';
+
     /** @var string Session fields used by the session log. */
     const LOG_FIELDS = 's.id, s.userid, s.videoguid, s.timestart, s.timeend, s.activeseconds, s.uniqueseconds,
                         s.startposition, s.maxposition, s.pauses, s.rewinds, s.seeks, s.replays, s.reachedend,
@@ -40,27 +47,90 @@ class report {
         return $idnumber !== '' ? $idnumber : (string) ($user->username ?? '');
     }
 
+    /**
+     * SQL selecting the ids of a course's students: enrolled users with the learner capability, except
+     * staff (anyone who can see the video analytics: teachers, editing teachers, managers, at any level)
+     * and site administrators. Staff sessions stay in the database but are never shown or counted.
+     *
+     * @param int $courseid
+     * @param bool $onlyactive only active enrolments (for "x / enrolled" totals)
+     * @return array [sql, params]
+     */
+    public static function student_ids_sql(int $courseid, bool $onlyactive = false): array {
+        global $CFG, $DB;
+        $context = \context_course::instance($courseid);
+        [$lsql, $lparams] = get_enrolled_sql($context, self::LEARNER_CAP, 0, $onlyactive);
+        [$ssql, $sparams] = get_with_capability_sql($context, self::STAFF_CAP);
+        $sql = "SELECT stu.id FROM ($lsql) stu WHERE stu.id NOT IN ($ssql)";
+        $params = array_merge($lparams, $sparams);
+        $admins = array_filter(array_map('intval', explode(',', (string) $CFG->siteadmins)));
+        if ($admins) {
+            [$insql, $inparams] = $DB->get_in_or_equal($admins, SQL_PARAMS_NAMED, 'siteadmin', false);
+            $sql .= " AND stu.id $insql";
+            $params = array_merge($params, $inparams);
+        }
+        return [$sql, $params];
+    }
+
+    /**
+     * The completion rule, shared by the staff summary, the student page and the summary cache:
+     * a video is completed when its coverage reaches the completion threshold setting (default 90%).
+     *
+     * @param float|null $coverage percentage of the video watched, each part counted once
+     * @return bool
+     */
+    public static function is_completed(?float $coverage): bool {
+        return $coverage !== null && $coverage >= summary::completion_threshold();
+    }
+
     // Site-wide (admin) report.
 
     /**
-     * One row per course that has tracked video activity (all time, from the summary cache).
+     * One row per course that has tracked video activity (all time, students only).
      *
      * @return array of stdClass
      */
     public static function site_summary(): array {
         global $DB;
-        $sql = "SELECT p.courseid, c.fullname,
-                       COUNT(DISTINCT p.videoguid) AS videos,
-                       COUNT(DISTINCT p.userid) AS viewers,
-                       SUM(p.sessions) AS sessions,
-                       AVG(p.percentwatched) AS avgpercent,
-                       SUM(p.completed) AS completions,
-                       MAX(p.timelast) AS lastwatched
-                  FROM {local_bunnyanalytics_prog} p
-                  JOIN {course} c ON c.id = p.courseid
-              GROUP BY p.courseid, c.fullname
-              ORDER BY c.fullname";
-        return array_values($DB->get_records_sql($sql));
+        $rows = [];
+        foreach (self::courses_with_sessions() as $courseid) {
+            $course = $DB->get_record('course', ['id' => $courseid], 'id, fullname');
+            if (!$course || $course->id == SITEID) {
+                continue;
+            }
+            $totals = self::period_totals($courseid, new period());
+            if (!$totals) {
+                continue;
+            }
+            $rows[] = (object) [
+                'courseid' => (int) $course->id,
+                'fullname' => $course->fullname,
+                'videos' => count(array_unique(array_column($totals, 'videoguid'))),
+                'viewers' => count(array_unique(array_column($totals, 'userid'))),
+                'sessions' => array_sum(array_column($totals, 'sessions')),
+                'avgpercent' => array_sum(array_column($totals, 'percentwatched')) / count($totals),
+                'completions' => array_sum(array_column($totals, 'completed')),
+                'lastwatched' => max(array_column($totals, 'timelast')),
+            ];
+        }
+        usort($rows, fn($a, $b) => strcasecmp($a->fullname, $b->fullname));
+        return $rows;
+    }
+
+    /**
+     * Whether the tracker is recording: when the latest session was recorded and how many in the last 7 days.
+     * Sessions rebuilt from 0.1.x data during the 0.2.0 upgrade are not counted.
+     *
+     * @return array [time of the latest recorded session or null, sessions in the last 7 days]
+     */
+    public static function tracking_status(): array {
+        global $DB;
+        $latest = $DB->get_field_sql("SELECT MAX(timestart) FROM {local_bunnyanalytics_sess}
+                                       WHERE endreason IS NULL OR endreason <> :imported", ['imported' => 'imported']);
+        $recent = $DB->count_records_select('local_bunnyanalytics_sess',
+            "timestart >= :since AND (endreason IS NULL OR endreason <> :imported)",
+            ['since' => time() - 7 * DAYSECS, 'imported' => 'imported']);
+        return [$latest ? (int) $latest : null, $recent];
     }
 
     /**
@@ -95,8 +165,8 @@ class report {
     // Course reports, from the sessions.
 
     /**
-     * SQL limiting sessions (alias s) to a course, period, and optionally one student and/or video,
-     * keeping learners and former participants and leaving out staff.
+     * SQL limiting sessions (alias s) to a course's students (see {@see student_ids_sql()}), a period, and
+     * optionally one student and/or video.
      *
      * @param int $courseid
      * @param period $period
@@ -105,13 +175,10 @@ class report {
      * @return array [joins, where, params]
      */
     protected static function session_filter(int $courseid, period $period, int $userid = 0, string $videoguid = ''): array {
-        $context = \context_course::instance($courseid);
-        [$lsql, $lparams] = get_enrolled_sql($context, self::LEARNER_CAP, 0, false);
-        [$asql, $aparams] = get_enrolled_sql($context, '', 0, false);
-        $joins = "LEFT JOIN ($lsql) le ON le.id = s.userid
-                  LEFT JOIN ($asql) ae ON ae.id = s.userid";
-        $where = ['s.courseid = :filtercourseid', '(le.id IS NOT NULL OR ae.id IS NULL)'];
-        $params = array_merge($lparams, $aparams, ['filtercourseid' => $courseid]);
+        [$studentsql, $studentparams] = self::student_ids_sql($courseid);
+        $joins = '';
+        $where = ['s.courseid = :filtercourseid', "s.userid IN ($studentsql)"];
+        $params = array_merge($studentparams, ['filtercourseid' => $courseid]);
         [$psql, $pparams] = $period->sql('s.timestart');
         if ($psql !== '') {
             $where[] = $psql;
@@ -178,11 +245,42 @@ class report {
     public static function period_totals(int $courseid, period $period, int $userid = 0, string $videoguid = ''): array {
         global $DB;
         [$joins, $where, $params] = self::session_filter($courseid, $period, $userid, $videoguid);
-        $rs = $DB->get_recordset_sql("SELECT s.id, s.userid, s.videoguid, s.timestart, s.timeend, s.activeseconds,
-                                             s.uniqueseconds, s.segments, s.pauses, s.rewinds, s.replays, s.endreason
+        $rs = $DB->get_recordset_sql("SELECT " . self::TOTALS_FIELDS . "
                                         FROM {local_bunnyanalytics_sess} s
                                              $joins
                                        WHERE $where", $params);
+        return self::aggregate($rs);
+    }
+
+    /**
+     * One user's own totals per video in a course, all time (for the student's "My video progress" page).
+     * Same calculation and completion rule as the staff summary; no student filter, as this is the user's
+     * own data.
+     *
+     * @param int $courseid
+     * @param int $userid
+     * @return array videoguid => stdClass (see {@see period_totals()})
+     */
+    public static function own_totals(int $courseid, int $userid): array {
+        global $DB;
+        $rs = $DB->get_recordset_sql("SELECT " . self::TOTALS_FIELDS . "
+                                        FROM {local_bunnyanalytics_sess} s
+                                       WHERE s.courseid = :courseid AND s.userid = :userid",
+            ['courseid' => $courseid, 'userid' => $userid]);
+        $out = [];
+        foreach (self::aggregate($rs) as $t) {
+            $out[$t->videoguid] = $t;
+        }
+        return $out;
+    }
+
+    /**
+     * Adds up sessions per student and video (closes the recordset).
+     *
+     * @param \moodle_recordset $rs sessions with {@see TOTALS_FIELDS}
+     * @return array of stdClass
+     */
+    protected static function aggregate(\moodle_recordset $rs): array {
         $totals = [];
         foreach ($rs as $s) {
             $key = $s->userid . '|' . $s->videoguid;
@@ -212,12 +310,11 @@ class report {
         $rs->close();
 
         $info = self::video_info(array_unique(array_column($totals, 'videoguid')));
-        $threshold = summary::completion_threshold();
         foreach ($totals as $t) {
             $length = isset($info[$t->videoguid]) ? (float) $info[$t->videoguid]->length : 0.0;
             $unique = segments::total(segments::merge([], $t->ranges, $length)) + $t->extra;
             $t->percentwatched = $length > 0 ? round(min(100, $unique / $length * 100), 2) : 0.0;
-            $t->completed = $t->percentwatched >= $threshold ? 1 : 0;
+            $t->completed = self::is_completed($t->percentwatched) ? 1 : 0;
             $t->watchtime = $t->recorded ? (int) round($t->watchtime) : null;
             unset($t->ranges, $t->extra, $t->recorded);
         }
@@ -387,25 +484,25 @@ class report {
     }
 
     /**
-     * Ids of the course's active learners.
+     * Ids of the course's students with an active enrolment (staff and site admins left out).
      *
      * @param int $courseid
      * @return int[]
      */
     public static function learner_ids(int $courseid): array {
         global $DB;
-        [$esql, $eparams] = get_enrolled_sql(\context_course::instance($courseid), self::LEARNER_CAP, 0, true);
-        return array_map('intval', $DB->get_fieldset_sql("SELECT e.id FROM ($esql) e", $eparams));
+        [$sql, $params] = self::student_ids_sql($courseid, true);
+        return array_map('intval', $DB->get_fieldset_sql($sql, $params));
     }
 
     /**
-     * Number of learners enrolled in the course.
+     * Number of students enrolled in the course (the "enrolled" in "x / enrolled").
      *
      * @param int $courseid
      * @return int
      */
     public static function count_learners(int $courseid): int {
-        return count_enrolled_users(\context_course::instance($courseid), self::LEARNER_CAP, 0, true);
+        return count(self::learner_ids($courseid));
     }
 
     /**
@@ -437,23 +534,6 @@ class report {
     public static function finished_cutoff(): int {
         $idle = hook_callbacks::idle_timeout();
         return time() - ($idle > 0 ? $idle * 60 + 60 : HOURSECS);
-    }
-
-    /**
-     * Staff of a course: enrolled users who are not learners. Their viewings are never counted.
-     *
-     * @param int $courseid
-     * @return int[]
-     */
-    protected static function staff_ids(int $courseid): array {
-        global $DB;
-        $context = \context_course::instance($courseid);
-        [$asql, $aparams] = get_enrolled_sql($context, '', 0, false);
-        [$lsql, $lparams] = get_enrolled_sql($context, self::LEARNER_CAP, 0, false);
-        return array_map('intval', $DB->get_fieldset_sql("SELECT a.id
-                                                            FROM ($asql) a
-                                                       LEFT JOIN ($lsql) l ON l.id = a.id
-                                                           WHERE l.id IS NULL", array_merge($aparams, $lparams)));
     }
 
     /**
@@ -520,22 +600,19 @@ class report {
         if ($userids !== null && !$userids) {
             return [[], $sinceid === null ? 0 : null];
         }
+        // Students only, course by course (staff and site admins left out, as on the report pages).
         $where = [];
         $params = [];
-        $n = 0;
-        foreach ($courseid ? [$courseid] : self::courses_with_sessions() as $cid) {
-            $staff = self::staff_ids($cid);
-            if ($staff) {
-                $n++;
-                [$insql, $inparams] = $DB->get_in_or_equal($staff, SQL_PARAMS_NAMED, "staff{$n}_");
-                $where[] = "NOT (s.courseid = :staffcourse{$n} AND s.userid $insql)";
-                $params += $inparams + ["staffcourse{$n}" => $cid];
-            }
+        $percourse = [];
+        foreach ($courseid ? [$courseid] : self::courses_with_sessions() as $n => $cid) {
+            [$studentsql, $studentparams] = self::student_ids_sql($cid);
+            $percourse[] = "(s.courseid = :course{$n} AND s.userid IN ($studentsql))";
+            $params = array_merge($params, $studentparams, ["course{$n}" => $cid]);
         }
-        if ($courseid) {
-            $where[] = 's.courseid = :courseid';
-            $params['courseid'] = $courseid;
+        if (!$percourse) {
+            return [[], $sinceid === null ? 0 : null];
         }
+        $where[] = '(' . implode(' OR ', $percourse) . ')';
         if ($userids !== null) {
             [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'user');
             $where[] = "s.userid $insql";
