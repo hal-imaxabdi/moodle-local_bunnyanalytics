@@ -11,19 +11,28 @@
  *
  * Security: the page only ever shows $USER's data. It takes no user id from the URL or a form;
  * the only parameter is the course. It writes nothing, so no sesskey is needed.
+ * Staff (teachers, managers, site admins) are sent to the staff "Video analytics" page instead.
  *
  * @package    local_bunnyanalytics
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
 
 $courseid = required_param('courseid', PARAM_INT);
 
 $course = get_course($courseid);
 require_login($course);
 $context = context_course::instance($course->id);
-require_capability('local/bunnyanalytics:viewown', $context);
+
+if (!local_bunnyanalytics_can_view_own($context)) {
+    // Staff have their own page. Everyone else is refused.
+    if (is_siteadmin() || has_capability('local/bunnyanalytics:viewreports', $context)) {
+        redirect(new moodle_url('/local/bunnyanalytics/index.php', ['courseid' => $course->id]));
+    }
+    require_capability('local/bunnyanalytics:viewown', $context);
+}
 
 $component = 'local_bunnyanalytics';
 $PAGE->set_url(new moodle_url('/local/bunnyanalytics/my.php', ['courseid' => $course->id]));
